@@ -73,6 +73,7 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
         </div>
         <button class="big" id="startBtn">▶ ГРАТИ</button>
         <button class="big hidden" id="continueBtn">↩ ПРОДОВЖИТИ</button>
+        <button class="ghost hidden" id="newBtn">↻ ЗАНОВО</button>
         <div class="sub" id="recordLine"></div>
         <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
       </div>
@@ -98,8 +99,28 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
       <div class="panel">
         <h2>⏸ Пауза</h2>
         <button class="big" id="resumeBtn">▶ Далі</button><br>
+        <button class="ghost" id="controlsBtn">🎮 Керування</button><br>
         <button class="ghost" id="restartBtn">↻ Почати заново</button><br>
         <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
+      </div>
+    </div>
+
+
+    <div class="overlay hidden" id="helpOv">
+      <div class="panel">
+        <h2>🎮 Керування</h2>
+        <div class="rules">
+          🎮 <b>Ноутбук:</b><br>
+          <b>W A S D</b> або <b>стрілки</b> — рух<br>
+          <b>Миша</b> — приціл, <b>кнопка миші</b> (тримати) — стрільба<br>
+          <b>R</b> — перезарядка<br>
+          <b>Shift</b> — ривок<br>
+          <b>Esc</b> — пауза<br><br>
+          📱 <b>Телефон:</b><br>
+          Лівий джойстик — рух<br>
+          Правий джойстик — приціл і стрільба
+        </div>
+        <button class="big" id="helpBackBtn">← Назад</button>
       </div>
     </div>
 
@@ -283,7 +304,10 @@ function loadProgress(){
 function record(){ try{return JSON.parse(localStorage.getItem("zombieRecord"))||{wave:0,kills:0};}catch(e){return{wave:0,kills:0};} }
 function showRecord(){ const r=record();
   document.getElementById("recordLine").textContent = r.wave? ("🏆 Рекорд: ніч "+r.wave+" · вбивств "+r.kills) : "";
-  document.getElementById("continueBtn").classList.toggle("hidden", !localStorage.getItem("zombieSave"));
+  const hasSave=!!localStorage.getItem("zombieSave");
+  document.getElementById("continueBtn").classList.toggle("hidden", !hasSave);
+  document.getElementById("newBtn").classList.toggle("hidden", !hasSave);
+  document.getElementById("startBtn").classList.toggle("hidden", hasSave);
 }
 
 // ===== Бій =====
@@ -576,12 +600,17 @@ function updateHud(){
 }
 
 // ===== Введення =====
-addEventListener("keydown",e=>{ keys[e.key.toLowerCase()]=true;
-  if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
-  if((e.key==="r"||e.key==="R"||e.key==="к"||e.key==="К")&&S) startReload();
-  if(e.key==="Escape"&&S&&S.mode==="playing") pauseGame();
+const CODEMAP={KeyW:"w",KeyA:"a",KeyS:"s",KeyD:"d",ArrowUp:"arrowup",ArrowDown:"arrowdown",
+  ArrowLeft:"arrowleft",ArrowRight:"arrowright",ShiftLeft:"shift",ShiftRight:"shift"};
+addEventListener("keydown",e=>{ const k=CODEMAP[e.code]||(e.key?e.key.toLowerCase():"");
+  if(k) keys[k]=true;
+  if(e.code==="Space"||e.code.startsWith("Arrow")) e.preventDefault();
+  if(e.code==="KeyR"&&S) startReload();
+  if(e.code==="Escape"&&S&&S.mode==="playing") pauseGame();
 });
-addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+addEventListener("keyup",e=>{ const k=CODEMAP[e.code]||(e.key?e.key.toLowerCase():"");
+  if(k) keys[k]=false; });
+addEventListener("blur",()=>{ keys={}; mouse.down=false; });
 cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
   if(e.pointerType==="touch"){
@@ -610,15 +639,20 @@ function pauseGame(){ if(S&&S.mode==="playing"){ S.mode="pause";
 document.getElementById("pauseBtn").onclick=pauseGame;
 document.getElementById("resumeBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden");
   if(S) S.mode="playing"; };
+document.getElementById("controlsBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden");
+  document.getElementById("helpOv").classList.remove("hidden"); };
+document.getElementById("helpBackBtn").onclick=()=>{ document.getElementById("helpOv").classList.add("hidden");
+  document.getElementById("pauseOv").classList.remove("hidden"); };
 document.getElementById("restartBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden"); newGame(); };
 document.getElementById("soundBtn").onclick=e=>{ soundOn=!soundOn;
   localStorage.setItem("zombieSound",soundOn?"1":"0"); e.target.textContent=soundOn?"🔊":"🔇"; };
 document.getElementById("soundBtn").textContent=soundOn?"🔊":"🔇";
-function hideAll(){ ["menuOv","levelOv","shopOv","pauseOv","overOv"].forEach(id=>
+function hideAll(){ ["menuOv","levelOv","shopOv","pauseOv","overOv","helpOv"].forEach(id=>
   document.getElementById(id).classList.add("hidden")); }
 document.getElementById("startBtn").onclick=()=>{ hideAll(); newGame(); };
 document.getElementById("againBtn").onclick=()=>{ hideAll(); newGame(); };
 document.getElementById("continueBtn").onclick=()=>{ hideAll(); if(!loadProgress()) newGame(); };
+document.getElementById("newBtn").onclick=()=>{ if(confirm("Почати заново? Збережений прогрес буде скинуто.")){ localStorage.removeItem("zombieSave"); hideAll(); newGame(); } };
 document.getElementById("nextWaveBtn").onclick=()=>{
   document.getElementById("shopOv").classList.add("hidden");
   S.mode="playing"; startWave(S.wave+1);
