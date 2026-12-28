@@ -352,7 +352,12 @@ function damageZombie(z,dmg){
     const t=ZTYPES[z.type];
     S.gems.push({x:z.x,y:z.y,xp:t.xp,vx:0,vy:0});
     if(Math.random()<BAL.scrapChance || z.type==="boss") S.scrap+=t.scrap;
-    if(z.type==="exploder") explode(z.x,z.y,74,z.dmg*2.2,true);
+    if(z.type==="spitter" && z.spitT<.45){ // попередження: зараз плюне
+    ctx.strokeStyle="rgba(199,125,255,.9)"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(0,0,z.r+5+Math.sin(performance.now()/60)*2,0,7); ctx.stroke();
+    ctx.fillStyle="#e0aaff"; ctx.beginPath();
+    ctx.arc(Math.cos(a)*(z.r+4),Math.sin(a)*(z.r+4),5,0,7); ctx.fill(); }
+  if(z.type==="exploder") explode(z.x,z.y,74,z.dmg*2.2,true);
     if(z.type==="boss"){ banner("👑 БОС ПОВАЛЕНИЙ!"); S.scrap+=15; }
     updateHud();
   }
@@ -492,9 +497,11 @@ function update(dt){
     if(z.type==="exploder" && !target && d<52){ z.dead=true; S.kills++; explode(z.x,z.y,78,z.dmg*2.2,true); return; }
     const reach=(target? target.r+z.r : BAL.playerR+z.r-2);
     if(d>reach && move){ z.x+=dx/d*spd*dt; z.y+=dy/d*spd*dt; }
-    else if(z.atkT<=0){ z.atkT=.85;
+    else if(d<=reach && z.atkT<=0){ z.atkT=.85;
+      // контактна шкода — тільки при справжньому дотику; плювальник впритул б'є слабко
+      const cdmg = z.type==="spitter" && !target ? z.dmg*.5 : z.dmg;
       if(target){ target.hp-=z.dmg; addText(target.x,target.y-target.r-8,"-"+Math.round(z.dmg),"#ffb347"); sHit(); }
-      else hurtPlayer(z.dmg);
+      else hurtPlayer(cdmg);
     }
     // розштовхування
     S.zombies.forEach(o=>{ if(o!==z&&!o.dead){ const ox=z.x-o.x,oy=z.y-o.y,od=Math.hypot(ox,oy);
@@ -576,8 +583,8 @@ function draw(){
   // кулі
   ctx.fillStyle="#ffe9a8";
   S.bullets.forEach(b=>{ ctx.beginPath(); ctx.arc(b.x,b.y,3.4,0,7); ctx.fill(); });
-  ctx.fillStyle="#c77dff";
-  S.ebullets.forEach(b=>{ ctx.beginPath(); ctx.arc(b.x,b.y,6,0,7); ctx.fill(); });
+  S.ebullets.forEach(b=>{ ctx.fillStyle="#c77dff"; ctx.strokeStyle="#f3e8ff"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(b.x,b.y,6,0,7); ctx.fill(); ctx.stroke(); });
   // частинки й цифри
   S.parts.forEach(pt=>{ ctx.globalAlpha=Math.max(0,pt.life*2); ctx.fillStyle=pt.color;
     ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r,0,7); ctx.fill(); });
