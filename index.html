@@ -40,6 +40,10 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
 #banner{position:absolute;top:12%;left:0;right:0;text-align:center;font-size:clamp(26px,6vw,44px);font-weight:900;color:#ffe9a8;text-shadow:0 0 22px rgba(255,160,40,.8),0 3px 0 #000;pointer-events:none;z-index:6;opacity:0;transition:opacity .3s}
 .hidden{display:none!important}
 .stats{font-size:17px;line-height:1.7}
+.statrows{text-align:left;margin:12px 0}
+.statrow{display:flex;justify-content:space-between;gap:14px;padding:6px 10px;border-bottom:1px solid rgba(122,170,90,.25);font-size:15px}
+.statrow b{color:#ffe9a8;white-space:nowrap;text-align:right}
+.stathead{color:#b6e388;font-weight:800;margin:14px 0 2px;font-size:16px}
 </style>
 </head>
 <body>
@@ -99,7 +103,8 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
       <div class="panel">
         <h2>⏸ Пауза</h2>
         <button class="big" id="resumeBtn">▶ Далі</button><br>
-        <button class="ghost" id="controlsBtn">🎮 Керування</button><br>
+        <button class="ghost" id="controlsBtn">🎮 Керування</button>
+        <button class="ghost" id="statsBtn">📊 Прокачки</button><br>
         <button class="ghost" id="restartBtn">↻ Почати заново</button><br>
         <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
       </div>
@@ -121,6 +126,14 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
           Правий джойстик — приціл і стрільба
         </div>
         <button class="big" id="helpBackBtn">← Назад</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="statsOv">
+      <div class="panel">
+        <h2>📊 Прокачки</h2>
+        <div class="statrows" id="statsBody"></div>
+        <button class="big" id="statsBackBtn">← Назад</button>
       </div>
     </div>
 
@@ -281,7 +294,7 @@ function renderShop(){
     const b=document.createElement("button"); b.className="card";
     b.innerHTML=`<div class="ico">${it.ico}</div><b>${it.name}</b><span>${it.desc}</span><div class="price">🔩 ${it.price()}</div>`;
     b.disabled = S.scrap<it.price() || (it.can && !it.can());
-    b.onclick=()=>{ if(S.scrap<it.price())return; S.scrap-=it.price(); it.buy(); sPick(); renderShop(); updateHud(); };
+    b.onclick=()=>{ if(S.scrap<it.price())return; S.scrap-=it.price(); S.p["shop_"+it.name]=(S.p["shop_"+it.name]||0)+1; it.buy(); sPick(); renderShop(); updateHud(); };
     box.appendChild(b);
   });
 }
@@ -634,6 +647,43 @@ cv.addEventListener("pointerup",pointerEnd);
 cv.addEventListener("pointercancel",pointerEnd);
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 
+
+function fmtN(n){ return Math.round(n*10)/10 % 1===0 ? String(Math.round(n)) : (Math.round(n*10)/10).toString().replace(".",","); }
+function upCount(name){ return (S&&S.p["up_"+name])||0; }
+function shopCount(name){ return (S&&S.p["shop_"+name])||0; }
+function lvlSuffix(n){ return n? " (+"+n+" "+(n===1?"рівень":n<5?"рівні":"рівнів")+")" : ""; }
+function renderStats(){
+  const box=document.getElementById("statsBody");
+  if(!S){ box.innerHTML=""; return; }
+  const p=S.p;
+  const row=(label,val)=>'<div class="statrow"><span>'+label+'</span><b>'+val+'</b></div>';
+  const head=t=>'<div class="stathead">'+t+'</div>';
+  const turHp=S.turrets.map(t=>Math.ceil(t.hp)+"/"+t.maxHp).join(", ");
+  const barHp=S.barricades.map(b=>Math.ceil(b.hp)+"/"+b.maxHp).join(", ");
+  box.innerHTML =
+    head("⭐ Герой")+
+    row("Рівень", p.level+" · досвід "+p.xp+"/"+p.xpNeed)+
+    row("❤️ Здоров'я", Math.ceil(p.hp)+" / "+p.maxHp+lvlSuffix(upCount("❤️ +25 здоров'я")||upCount("+25 здоров'я")))+
+    row("🛡️ Броня", p.armor+" (удар слабший на "+p.armor+")"+lvlSuffix(upCount("Броня +2")+shopCount("Броня +2")))+
+    row("👟 Швидкість руху", fmtN(p.speed)+" ("+Math.round(p.speed/BAL.playerSpeed*100)+"% від базової)"+lvlSuffix(upCount("Швидкість +12%")))+
+    row("🧲 Магніт досвіду", fmtN(p.magnet)+lvlSuffix(upCount("Магніт +70")))+
+    head("🔫 Зброя")+
+    row("💥 Шкода кулі", fmtN(p.dmg)+lvlSuffix(upCount("Шкода +25%"))+(shopCount("Шкода +15%")?" · магазин ×"+shopCount("Шкода +15%"):""))+
+    row("🔥 Темп стрільби", fmtN(p.rate)+" пострілів/с"+lvlSuffix(upCount("Темп +20%")))+
+    row("🔱 Куль у залпі", p.shots+lvlSuffix(upCount("+1 куля")))+
+    row("➹ Пробиття", p.pierce? ("крізь "+p.pierce+" зомбі") : "немає")+
+    row("🔋 Магазин", p.ammo+" / "+p.mag+" набоїв"+lvlSuffix(upCount("Магазин +6")))+
+    row("⟳ Перезарядка", String(BAL.reload).replace(".",",")+" с")+
+    row("🧨 Граната", p.grenadeLv? ("рівень "+p.grenadeLv+" · шкода "+fmtN(p.dmg*(1.6+p.grenadeLv*.9))+" · кожні 5 с") : "немає")+
+    row("💨 Ривок", "кулдаун 2,2 с")+
+    head("🌙 Прогрес")+
+    row("Ніч", S.wave)+
+    row("🧟 Вбивств", S.kills)+
+    row("🔩 Деталі", S.scrap)+
+    head("🏰 Оборона")+
+    row("🗼 Турелі", S.turrets.length? (S.turrets.length+" · HP "+turHp) : "немає")+
+    row("🧱 Барикади", S.barricades.length? (S.barricades.length+" · HP "+barHp) : "немає");
+}
 function pauseGame(){ if(S&&S.mode==="playing"){ S.mode="pause";
   document.getElementById("pauseOv").classList.remove("hidden"); } }
 document.getElementById("pauseBtn").onclick=pauseGame;
@@ -643,11 +693,16 @@ document.getElementById("controlsBtn").onclick=()=>{ document.getElementById("pa
   document.getElementById("helpOv").classList.remove("hidden"); };
 document.getElementById("helpBackBtn").onclick=()=>{ document.getElementById("helpOv").classList.add("hidden");
   document.getElementById("pauseOv").classList.remove("hidden"); };
+document.getElementById("statsBtn").onclick=()=>{ renderStats();
+  document.getElementById("pauseOv").classList.add("hidden");
+  document.getElementById("statsOv").classList.remove("hidden"); };
+document.getElementById("statsBackBtn").onclick=()=>{ document.getElementById("statsOv").classList.add("hidden");
+  document.getElementById("pauseOv").classList.remove("hidden"); };
 document.getElementById("restartBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden"); newGame(); };
 document.getElementById("soundBtn").onclick=e=>{ soundOn=!soundOn;
   localStorage.setItem("zombieSound",soundOn?"1":"0"); e.target.textContent=soundOn?"🔊":"🔇"; };
 document.getElementById("soundBtn").textContent=soundOn?"🔊":"🔇";
-function hideAll(){ ["menuOv","levelOv","shopOv","pauseOv","overOv","helpOv"].forEach(id=>
+function hideAll(){ ["menuOv","levelOv","shopOv","pauseOv","overOv","helpOv","statsOv"].forEach(id=>
   document.getElementById(id).classList.add("hidden")); }
 document.getElementById("startBtn").onclick=()=>{ hideAll(); newGame(); };
 document.getElementById("againBtn").onclick=()=>{ hideAll(); newGame(); };
