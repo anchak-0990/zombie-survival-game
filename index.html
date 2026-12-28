@@ -44,6 +44,9 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
 .statrow{display:flex;justify-content:space-between;gap:14px;padding:6px 10px;border-bottom:1px solid rgba(122,170,90,.25);font-size:15px}
 .statrow b{color:#ffe9a8;white-space:nowrap;text-align:right}
 .stathead{color:#b6e388;font-weight:800;margin:14px 0 2px;font-size:16px}
+#dashBtn{position:absolute;right:16px;bottom:96px;width:76px;height:76px;border-radius:50%;border:2px solid #8fd45e;background:rgba(29,51,18,.78);color:#fff;font-size:15px;font-weight:900;z-index:7;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+#dashBtn:active{transform:scale(.94)}
+#dashBtn.cd{border-color:#5a6b50;color:#c8d6bd}
 </style>
 </head>
 <body>
@@ -55,6 +58,7 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
     <span class="chip" id="scrapChip">🔩 0</span>
     <span class="chip" id="killChip">🧟 0</span>
     <span class="chip" id="lvlChip">⭐ Рів. 1</span>
+    <span class="chip" id="dashChip">💨 Ривок готовий</span>
     <button class="hbtn" id="pauseBtn">⏸</button>
     <button class="hbtn" id="soundBtn">🔊</button>
   </div>
@@ -62,14 +66,15 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
   <div id="stage">
     <canvas id="cv"></canvas>
     <div id="banner"></div>
+    <button id="dashBtn" class="hidden" aria-label="Ривок">💨<br>РИВОК</button>
 
     <div class="overlay" id="menuOv">
       <div class="panel">
         <h1>🧟 ЗОМБІ-ВИЖИВАННЯ</h1>
         <p class="sub">Тримайся ніч за ніччю. Скільки хвиль витримаєш?</p>
         <div class="rules">
-          🎮 <b>Ноутбук:</b> WASD / стрілки — рух, миша — приціл, тримай кнопку миші — стрільба, <b>R</b> — перезарядка, <b>Shift</b> — ривок.<br>
-          📱 <b>Телефон:</b> лівий джойстик — рух, правий — приціл і стрільба.<br>
+          🎮 <b>Ноутбук:</b> WASD / стрілки — рух, миша — приціл, тримай кнопку миші — стрільба, <b>R</b> — перезарядка, <b>Shift</b> / <b>пробіл</b> / <b>E</b> — ривок.<br>
+          📱 <b>Телефон:</b> лівий джойстик — рух, правий — приціл і стрільба, кнопка <b>💨 РИВОК</b> праворуч — ривок.<br>
           🧟 Зомбі різні: звичайні, швидкі бігуни, товсті танки, плювальники б'ють здалеку, вибухові підриваються біля тебе. Кожної 5-ї ночі — <b>бос</b>.<br>
           ⭐ Збирай досвід із зомбі — за рівень обирай покращення карткою.<br>
           🔩 За деталі між ночами купуй аптечки, броню, турель і барикади. Барикада реально тримає зомбі, доки її не розламають.<br>
@@ -119,11 +124,12 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
           <b>W A S D</b> або <b>стрілки</b> — рух<br>
           <b>Миша</b> — приціл, <b>кнопка миші</b> (тримати) — стрільба<br>
           <b>R</b> — перезарядка<br>
-          <b>Shift</b> — ривок<br>
+          <b>Shift</b>, <b>пробіл</b> або <b>E</b> — ривок у напрямку руху (якщо стоїш — за прицілом), кулдаун 2,2 с<br>
           <b>Esc</b> — пауза<br><br>
           📱 <b>Телефон:</b><br>
           Лівий джойстик — рух<br>
-          Правий джойстик — приціл і стрільба
+          Правий джойстик — приціл і стрільба<br>
+          Кнопка <b>💨 РИВОК</b> праворуч на екрані — ривок, кулдаун 2,2 с
         </div>
         <button class="big" id="helpBackBtn">← Назад</button>
       </div>
@@ -208,7 +214,7 @@ function newGame(){
   S={ mode:"playing", wave:0, kills:0, scrap:0, time:0,
     p:{x:W/2,y:H/2,hp:BAL.playerHp,maxHp:BAL.playerHp,speed:BAL.playerSpeed,armor:0,
        dmg:BAL.gunDmg,rate:BAL.gunRate,mag:BAL.mag,ammo:BAL.mag,reloadT:0,fireT:0,
-       shots:1,pierce:0,magnet:70,level:1,xp:0,xpNeed:BAL.xpBase,aim:0,dashT:0,dashCd:0,hurtT:0,
+       shots:1,pierce:0,magnet:70,level:1,xp:0,xpNeed:BAL.xpBase,aim:0,dashT:0,dashCd:0,dashDx:1,dashDy:0,hurtT:0,
        grenadeLv:0,grenadeT:0},
     zombies:[],bullets:[],ebullets:[],gems:[],parts:[],texts:[],turrets:[],barricades:[],spawnQueue:[],spawnT:0,
     pendingLevels:0 };
@@ -310,7 +316,7 @@ function loadProgress(){
     S={mode:"playing",wave:0,kills:d.kills,scrap:d.scrap,time:0,p:d.p,
       zombies:[],bullets:[],ebullets:[],gems:[],parts:[],texts:[],
       turrets:d.turrets||[],barricades:d.barricades||[],spawnQueue:[],spawnT:0,pendingLevels:0};
-    S.p.x=W/2; S.p.y=H/2; S.p.ammo=S.p.mag; S.p.reloadT=0; S.p.fireT=0;
+    S.p.x=W/2; S.p.y=H/2; S.p.ammo=S.p.mag; S.p.reloadT=0; S.p.fireT=0; S.p.dashT=0; S.p.dashCd=0;
     startWave(d.wave); return true;
   }catch(e){ return false; }
 }
@@ -386,17 +392,38 @@ function gameOver(){
   sBoom();
 }
 
+// ===== Ривок =====
+function moveInput(){
+  let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  let my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(joyL){ mx=joyL.dx; my=joyL.dy; }
+  const ml=Math.hypot(mx,my); if(ml>1){mx/=ml;my/=ml;}
+  return {mx,my,ml:Math.min(1,ml)};
+}
+function tryDash(){
+  if(!S || S.mode!=="playing") return false;
+  const p=S.p;
+  if(p.dashCd>0) return false;
+  const inp=moveInput();
+  let dx,dy;
+  if(inp.ml>.1){ dx=inp.mx/inp.ml; dy=inp.my/inp.ml; }
+  else if(joyR && Math.hypot(joyR.dx,joyR.dy)>.1){ const m=Math.hypot(joyR.dx,joyR.dy); dx=joyR.dx/m; dy=joyR.dy/m; }
+  else { dx=Math.cos(p.aim); dy=Math.sin(p.aim); }
+  p.dashDx=dx; p.dashDy=dy; p.dashT=.18; p.dashCd=2.2;
+  for(let i=0;i<10;i++) addPart(p.x,p.y,"#b6e388",150);
+  beep(500,.1,"sine",.04);
+  updateHud();
+  return true;
+}
+
 // ===== Оновлення =====
 function update(dt){
   if(!S || S.mode!=="playing") return;
   const p=S.p; S.time+=dt;
   // рух
-  let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
-  let my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
-  if(joyL){ mx=joyL.dx; my=joyL.dy; }
-  const ml=Math.hypot(mx,my); if(ml>1){mx/=ml;my/=ml;}
-  p.dashCd-=dt; p.dashT-=dt;
-  if((keys.shift)&&p.dashCd<=0&&ml>.1){ p.dashT=.18; p.dashCd=2.2; beep(500,.1,"sine",.04); }
+  const inp=moveInput(); let mx=inp.mx, my=inp.my;
+  p.dashCd=Math.max(0,p.dashCd-dt); p.dashT=Math.max(0,p.dashT-dt);
+  if(p.dashT>0){ mx=p.dashDx; my=p.dashDy; addPart(p.x,p.y,"#8fd45e",60); }
   const sp=p.speed*(p.dashT>0?2.6:1);
   p.x=Math.max(p.r||BAL.playerR,Math.min(W-BAL.playerR,p.x+mx*sp*dt));
   p.y=Math.max(BAL.playerR,Math.min(H-BAL.playerR,p.y+my*sp*dt));
@@ -610,6 +637,14 @@ function updateHud(){
   document.getElementById("killChip").textContent="🧟 "+S.kills;
   document.getElementById("lvlChip").textContent="⭐ Рів. "+p.level;
   document.getElementById("xpfill").style.width=(p.xp/p.xpNeed*100)+"%";
+  const cd=Math.max(0,p.dashCd||0);
+  document.getElementById("dashChip").textContent = cd>0 ? "💨 Ривок "+cd.toFixed(1).replace(".",",")+" с" : "💨 Ривок готовий";
+  const db=document.getElementById("dashBtn");
+  db.classList.toggle("hidden", S.mode!=="playing");
+  db.classList.toggle("cd", cd>0);
+  db.innerHTML = cd>0 ? "💨<br>"+cd.toFixed(1).replace(".",",")+" с" : "💨<br>РИВОК";
+  const ready=cd<=0?100:Math.round((1-cd/2.2)*100);
+  db.style.background="conic-gradient(rgba(93,162,58,.9) "+ready+"%, rgba(29,51,18,.78) "+ready+"%)";
 }
 
 // ===== Введення =====
@@ -619,6 +654,7 @@ addEventListener("keydown",e=>{ const k=CODEMAP[e.code]||(e.key?e.key.toLowerCas
   if(k) keys[k]=true;
   if(e.code==="Space"||e.code.startsWith("Arrow")) e.preventDefault();
   if(e.code==="KeyR"&&S) startReload();
+  if((e.code==="ShiftLeft"||e.code==="ShiftRight"||e.code==="Space"||e.code==="KeyE")&&!e.repeat){ e.preventDefault(); tryDash(); }
   if(e.code==="Escape"&&S&&S.mode==="playing") pauseGame();
 });
 addEventListener("keyup",e=>{ const k=CODEMAP[e.code]||(e.key?e.key.toLowerCase():"");
@@ -684,6 +720,7 @@ function renderStats(){
     row("🗼 Турелі", S.turrets.length? (S.turrets.length+" · HP "+turHp) : "немає")+
     row("🧱 Барикади", S.barricades.length? (S.barricades.length+" · HP "+barHp) : "немає");
 }
+document.getElementById("dashBtn").addEventListener("pointerdown",e=>{ e.preventDefault(); e.stopPropagation(); tryDash(); });
 function pauseGame(){ if(S&&S.mode==="playing"){ S.mode="pause";
   document.getElementById("pauseOv").classList.remove("hidden"); } }
 document.getElementById("pauseBtn").onclick=pauseGame;
