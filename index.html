@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>ЗОМБІ-ВИЖИВАННЯ — Anchak Games</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#0a0f0a;color:#e8f0e4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;height:100%}
+#wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+#hud{display:flex;gap:8px;align-items:center;padding:6px 10px;background:rgba(10,16,10,.92);border-bottom:2px solid #2d4a22;font-size:14px;flex-wrap:wrap;z-index:5}
+.chip{background:#16240f;border:1px solid #3a5c2a;border-radius:999px;padding:3px 10px;white-space:nowrap}
+#hpbar{flex:1 1 120px;min-width:90px;height:16px;background:#33150f;border:1px solid #7a3a22;border-radius:999px;overflow:hidden;position:relative}
+#hpfill{height:100%;background:linear-gradient(90deg,#c0392b,#e74c3c);width:100%;transition:width .15s}
+#hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:16px;font-weight:700;text-shadow:0 1px 2px #000}
+#xpbar{height:8px;background:#12202e}
+#xpfill{height:100%;background:linear-gradient(90deg,#2e86de,#54c8ff);width:0%}
+button{font:inherit;cursor:pointer}
+.hbtn{background:#1d3312;color:#dff0d0;border:1px solid #4a7a33;border-radius:10px;padding:4px 12px;font-weight:700}
+#stage{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(4,8,4,.82);z-index:10;padding:14px;overflow-y:auto}
+.panel{background:linear-gradient(180deg,#182a10,#0f1c0a);border:2px solid #4a7a33;border-radius:18px;padding:20px;max-width:640px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+h1{margin:0 0 4px;font-size:clamp(28px,7vw,46px);letter-spacing:1px;color:#b6e388;text-shadow:0 0 18px rgba(120,220,80,.45),0 3px 0 #2d4a22}
+h2{margin:0 0 10px;color:#b6e388}
+.sub{color:#a9c493;margin:0 0 14px}
+.big{background:linear-gradient(180deg,#5da23a,#3d7a24);color:#fff;border:2px solid #8fd45e;border-radius:14px;padding:13px 30px;font-size:20px;font-weight:800;margin:6px;box-shadow:0 4px 0 #274d16}
+.big:active{transform:translateY(2px);box-shadow:0 2px 0 #274d16}
+.ghost{background:#16240f;color:#dff0d0;border:1px solid #4a7a33;border-radius:12px;padding:10px 20px;font-weight:700;margin:6px}
+.rules{text-align:left;background:rgba(0,0,0,.3);border:1px solid #2d4a22;border-radius:12px;padding:12px 16px;margin:12px 0;line-height:1.55;font-size:15px}
+a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-block;margin-top:12px}
+.cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:14px 0}
+.card{flex:1 1 150px;max-width:190px;background:linear-gradient(180deg,#213a14,#14240c);border:2px solid #5da23a;border-radius:14px;padding:14px 10px;color:#e8f0e4;text-align:center}
+.card:hover{border-color:#b6e388;transform:translateY(-2px)}
+.card .ico{font-size:34px}
+.card b{display:block;margin:6px 0 4px;font-size:16px}
+.card span{font-size:13px;color:#b9d3a4;line-height:1.4;display:block}
+.card:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.price{color:#ffd76a;font-weight:800;margin-top:6px}
+#banner{position:absolute;top:12%;left:0;right:0;text-align:center;font-size:clamp(26px,6vw,44px);font-weight:900;color:#ffe9a8;text-shadow:0 0 22px rgba(255,160,40,.8),0 3px 0 #000;pointer-events:none;z-index:6;opacity:0;transition:opacity .3s}
+.hidden{display:none!important}
+.stats{font-size:17px;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <span class="chip" id="waveChip">🌙 Ніч 1</span>
+    <div id="hpbar"><div id="hpfill"></div><div id="hptext">100/100</div></div>
+    <span class="chip" id="ammoChip">🔫 12/12</span>
+    <span class="chip" id="scrapChip">🔩 0</span>
+    <span class="chip" id="killChip">🧟 0</span>
+    <span class="chip" id="lvlChip">⭐ Рів. 1</span>
+    <button class="hbtn" id="pauseBtn">⏸</button>
+    <button class="hbtn" id="soundBtn">🔊</button>
+  </div>
+  <div id="xpbar"><div id="xpfill"></div></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="banner"></div>
+
+    <div class="overlay" id="menuOv">
+      <div class="panel">
+        <h1>🧟 ЗОМБІ-ВИЖИВАННЯ</h1>
+        <p class="sub">Тримайся ніч за ніччю. Скільки хвиль витримаєш?</p>
+        <div class="rules">
+          🎮 <b>Ноутбук:</b> WASD / стрілки — рух, миша — приціл, тримай кнопку миші — стрільба, <b>R</b> — перезарядка, <b>Shift</b> — ривок.<br>
+          📱 <b>Телефон:</b> лівий джойстик — рух, правий — приціл і стрільба.<br>
+          🧟 Зомбі різні: звичайні, швидкі бігуни, товсті танки, плювальники б'ють здалеку, вибухові підриваються біля тебе. Кожної 5-ї ночі — <b>бос</b>.<br>
+          ⭐ Збирай досвід із зомбі — за рівень обирай покращення карткою.<br>
+          🔩 За деталі між ночами купуй аптечки, броню, турель і барикади. Барикада реально тримає зомбі, доки її не розламають.<br>
+          ❤️ Здоров'я саме не відновлюється. Помер — кінець, рекорд збережеться.
+        </div>
+        <button class="big" id="startBtn">▶ ГРАТИ</button>
+        <button class="big hidden" id="continueBtn">↩ ПРОДОВЖИТИ</button>
+        <div class="sub" id="recordLine"></div>
+        <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="levelOv">
+      <div class="panel">
+        <h2>⭐ Новий рівень! Обери покращення</h2>
+        <div class="cards" id="levelCards"></div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="shopOv">
+      <div class="panel">
+        <h2 id="shopTitle">🌅 Ніч пережито!</h2>
+        <p class="sub" id="shopSub"></p>
+        <div class="cards" id="shopCards"></div>
+        <button class="big" id="nextWaveBtn">🌙 Наступна ніч</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="pauseOv">
+      <div class="panel">
+        <h2>⏸ Пауза</h2>
+        <button class="big" id="resumeBtn">▶ Далі</button><br>
+        <button class="ghost" id="restartBtn">↻ Почати заново</button><br>
+        <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="overOv">
+      <div class="panel">
+        <h1>💀 ТИ ЗАГИНУВ</h1>
+        <div class="stats" id="overStats"></div>
+        <button class="big" id="againBtn">↻ ЩЕ РАЗ</button><br>
+        <a class="catalog" href="https://anchak-0990.github.io/anchak-games/">← До каталогу Anchak Games</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ===== Константи балансу (їх же перевіряє симуляція) =====
+const BAL = {
+  playerHp:100, playerSpeed:215, playerR:16,
+  gunDmg:18, gunRate:4.2, mag:12, reload:1.15, bulletSpeed:620,
+  zombieHp:30, zombieSpeed:62, zombieDmg:7.5, hpGrowth:1.12, countBase:7, countGrowth:2.2,
+  xpBase:6, scrapChance:.55,
+};
+const ZTYPES = {
+  normal:  {hp:1,   speed:1,    dmg:1,   r:16, xp:1, scrap:1, color:"#7fae56", dark:"#4d7031"},
+  runner:  {hp:.55, speed:1.75, dmg:.7,  r:13, xp:1, scrap:1, color:"#c9b458", dark:"#8a7a34"},
+  tank:    {hp:5.2, speed:.52,  dmg:2.4, r:27, xp:4, scrap:4, color:"#5d7d8a", dark:"#3a515c"},
+  spitter: {hp:.8,  speed:.8,   dmg:1.1, r:15, xp:2, scrap:2, color:"#9b59c9", dark:"#663a87", range:250},
+  exploder:{hp:.7,  speed:1.25, dmg:2.8, r:15, xp:2, scrap:2, color:"#e07b39", dark:"#9c4f1e"},
+  boss:    {hp:22,  speed:.62,  dmg:3.4, r:46, xp:25,scrap:30,color:"#b03a3a", dark:"#6e2222"},
+};
+function waveComp(w){
+  const n = Math.round(BAL.countBase + (w-1)*BAL.countGrowth);
+  const c = {normal:n, runner:0, tank:0, spitter:0, exploder:0, boss:0};
+  if(w>=2) c.runner = Math.round(n*.22);
+  if(w>=3) c.exploder = Math.round(n*.14);
+  if(w>=4) c.spitter = Math.round(n*.16);
+  if(w>=5) c.tank = Math.max(1, Math.round(n*.09));
+  if(w%5===0){ c.boss = 1; c.normal = Math.round(n*.6); }
+  return c;
+}
+function zombieHp(type,w){ return BAL.zombieHp * ZTYPES[type].hp * Math.pow(BAL.hpGrowth, w-1); }
+
+// ===== Стан =====
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){ const r=cv.parentElement.getBoundingClientRect(); DPR=Math.min(2,devicePixelRatio||1);
+  W=r.width; H=r.height; cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener("resize",resize);
+
+let S=null; // стан гри
+let keys={}, mouse={x:0,y:0,down:false};
+let joyL=null, joyR=null; // {id,ox,oy,x,y}
+let lastT=0, shake=0, bannerT=0;
+let soundOn = localStorage.getItem("zombieSound")!=="0";
+let AC=null;
+function beep(f,d,type,g){ if(!soundOn) return; try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const o=AC.createOscillator(), gn=AC.createGain();
+  o.type=type||"square"; o.frequency.value=f; gn.gain.setValueAtTime(g||.05,AC.currentTime);
+  gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
+  o.connect(gn).connect(AC.destination); o.start(); o.stop(AC.currentTime+d);
+}catch(e){} }
+const sShoot=()=>beep(720+Math.random()*160,.06,"square",.025);
+const sHit=()=>beep(180,.08,"sawtooth",.04);
+const sHurt=()=>beep(110,.18,"sawtooth",.07);
+const sPick=()=>beep(980,.07,"sine",.04);
+const sLevel=()=>{beep(660,.12,"sine",.06);setTimeout(()=>beep(990,.16,"sine",.06),110);};
+const sBoom=()=>beep(60,.4,"sawtooth",.12);
+
+function newGame(){
+  S={ mode:"playing", wave:0, kills:0, scrap:0, time:0,
+    p:{x:W/2,y:H/2,hp:BAL.playerHp,maxHp:BAL.playerHp,speed:BAL.playerSpeed,armor:0,
+       dmg:BAL.gunDmg,rate:BAL.gunRate,mag:BAL.mag,ammo:BAL.mag,reloadT:0,fireT:0,
+       shots:1,pierce:0,magnet:70,level:1,xp:0,xpNeed:BAL.xpBase,aim:0,dashT:0,dashCd:0,hurtT:0,
+       grenadeLv:0,grenadeT:0},
+    zombies:[],bullets:[],ebullets:[],gems:[],parts:[],texts:[],turrets:[],barricades:[],spawnQueue:[],spawnT:0,
+    pendingLevels:0 };
+  startWave(1);
+}
+function startWave(w){
+  S.wave=w; S.zombies=[]; S.ebullets=[]; S.spawnQueue=[];
+  const c=waveComp(w);
+  for(const t in c) for(let i=0;i<c[t];i++) S.spawnQueue.push(t);
+  // перемішати, бос останнім
+  S.spawnQueue.sort(()=>Math.random()-.5);
+  S.spawnQueue.sort((a,b)=>(a==="boss")-(b==="boss"));
+  S.spawnT=0.5;
+  banner(w%5===0 ? "👹 НІЧ "+w+" — БОС!" : "🌙 НІЧ "+w);
+  saveProgress();
+  updateHud();
+}
+function banner(txt){ const b=document.getElementById("banner"); b.textContent=txt; b.style.opacity=1; bannerT=2.2; }
+
+function spawnZombie(type){
+  const t=ZTYPES[type], side=Math.floor(Math.random()*4); let x,y;
+  if(side===0){x=Math.random()*W;y=-40;} else if(side===1){x=Math.random()*W;y=H+40;}
+  else if(side===2){x=-40;y=Math.random()*H;} else {x=W+40;y=Math.random()*H;}
+  const hp=zombieHp(type,S.wave);
+  S.zombies.push({type,x,y,hp,maxHp:hp,r:t.r,speed:BAL.zombieSpeed*t.speed*(0.9+Math.random()*.2),
+    dmg:BAL.zombieDmg*t.dmg,atkT:0,spitT:1.5+Math.random(),flash:0,wob:Math.random()*9,
+    chargeT:4,charging:0,spawnMinT:6});
+}
+
+// ===== Прокачка картками =====
+const UPGRADES=[
+ {ico:"💥",name:"Шкода +25%",desc:"Кулі б'ють сильніше",apply:p=>p.dmg*=1.25},
+ {ico:"🔥",name:"Темп +20%",desc:"Стріляєш швидше",apply:p=>p.rate*=1.2},
+ {ico:"🔱",name:"+1 куля",desc:"Ще один ствол у залпі (шкода кулі −10%)",max:4,apply:p=>{p.shots++;p.dmg*=.9;}},
+ {ico:"➹",name:"Пробиття +1",desc:"Куля проходить крізь ще одного зомбі",max:3,apply:p=>p.pierce++},
+ {ico:"👟",name:"Швидкість +12%",desc:"Легше тікати й маневрувати",apply:p=>p.speed*=1.12},
+ {ico:"❤️",name:"+25 здоров'я",desc:"Максимум і лікування на 25",apply:p=>{p.maxHp+=25;p.hp=Math.min(p.maxHp,p.hp+25);}},
+ {ico:"🧲",name:"Магніт +70",desc:"Досвід притягується здалеку",apply:p=>p.magnet+=70},
+ {ico:"🧨",name:"Граната",desc:"Кожні 5 с граната в натовп (шкода росте з рівнем картки)",max:4,apply:p=>p.grenadeLv++},
+ {ico:"🔋",name:"Магазин +6",desc:"Більше набоїв до перезарядки",apply:p=>{p.mag+=6;p.ammo+=6;}},
+ {ico:"🛡️",name:"Броня +2",desc:"Кожен удар по тобі слабший на 2",apply:p=>p.armor+=2},
+];
+function offerLevel(){
+  S.mode="level";
+  const pool=UPGRADES.filter(u=>!u.max || (S.p["up_"+u.name]||0)<u.max);
+  const picks=[]; const copy=pool.slice();
+  while(picks.length<3 && copy.length) picks.push(copy.splice(Math.floor(Math.random()*copy.length),1)[0]);
+  const box=document.getElementById("levelCards"); box.innerHTML="";
+  picks.forEach(u=>{
+    const b=document.createElement("button"); b.className="card";
+    b.innerHTML=`<div class="ico">${u.ico}</div><b>${u.name}</b><span>${u.desc}</span>`;
+    b.onclick=()=>{ u.apply(S.p); S.p["up_"+u.name]=(S.p["up_"+u.name]||0)+1;
+      document.getElementById("levelOv").classList.add("hidden");
+      S.pendingLevels--; updateHud();
+      if(S.pendingLevels>0) offerLevel(); else S.mode="playing"; };
+    box.appendChild(b);
+  });
+  document.getElementById("levelOv").classList.remove("hidden");
+  sLevel();
+}
+
+// ===== Магазин між ночами =====
+const SHOP=[
+ {ico:"🩹",name:"Аптечка",desc:"Лікує 40 здоров'я",price:()=>14,can:()=>S.p.hp<S.p.maxHp,buy:()=>S.p.hp=Math.min(S.p.maxHp,S.p.hp+40)},
+ {ico:"🛡️",name:"Броня +2",desc:"Удари по тобі слабші на 2",price:()=>26,buy:()=>S.p.armor+=2},
+ {ico:"💥",name:"Шкода +15%",desc:"Кулі б'ють сильніше",price:()=>30,buy:()=>S.p.dmg*=1.15},
+ {ico:"🗼",name:"Турель",desc:"Ставиться біля тебе й сама стріляє по зомбі (150 HP)",price:()=>45,buy:()=>S.turrets.push({x:S.p.x+34,y:S.p.y,hp:150,maxHp:150,fireT:0,r:15})},
+ {ico:"🧱",name:"Барикада",desc:"Стіна перед тобою: зомбі мусять її розламати (220 HP)",price:()=>22,buy:()=>{
+    const a=S.p.aim; S.barricades.push({x:S.p.x+Math.cos(a)*52,y:S.p.y+Math.sin(a)*52,hp:220,maxHp:220,r:24}); }},
+ {ico:"❤️",name:"+20 макс. здоров'я",desc:"І лікує на 20",price:()=>24,buy:()=>{S.p.maxHp+=20;S.p.hp+=20;}},
+];
+function openShop(){
+  S.mode="shop";
+  document.getElementById("shopTitle").textContent="🌅 Ніч "+S.wave+" пережито!";
+  renderShop();
+  document.getElementById("shopOv").classList.remove("hidden");
+  saveProgress();
+}
+function renderShop(){
+  document.getElementById("shopSub").textContent="Деталі: 🔩 "+S.scrap+" · Здоров'я: "+Math.ceil(S.p.hp)+"/"+S.p.maxHp+" · Вбивств: "+S.kills;
+  const box=document.getElementById("shopCards"); box.innerHTML="";
+  SHOP.forEach(it=>{
+    const b=document.createElement("button"); b.className="card";
+    b.innerHTML=`<div class="ico">${it.ico}</div><b>${it.name}</b><span>${it.desc}</span><div class="price">🔩 ${it.price()}</div>`;
+    b.disabled = S.scrap<it.price() || (it.can && !it.can());
+    b.onclick=()=>{ if(S.scrap<it.price())return; S.scrap-=it.price(); it.buy(); sPick(); renderShop(); updateHud(); };
+    box.appendChild(b);
+  });
+}
+
+// ===== Збереження =====
+function saveProgress(){
+  if(!S) return;
+  try{ localStorage.setItem("zombieSave", JSON.stringify({wave:S.wave,kills:S.kills,scrap:S.scrap,p:S.p,
+    turrets:S.turrets,barricades:S.barricades})); }catch(e){}
+}
+function loadProgress(){
+  try{ const d=JSON.parse(localStorage.getItem("zombieSave")); if(!d||!d.p) return false;
+    S={mode:"playing",wave:0,kills:d.kills,scrap:d.scrap,time:0,p:d.p,
+      zombies:[],bullets:[],ebullets:[],gems:[],parts:[],texts:[],
+      turrets:d.turrets||[],barricades:d.barricades||[],spawnQueue:[],spawnT:0,pendingLevels:0};
+    S.p.x=W/2; S.p.y=H/2; S.p.ammo=S.p.mag; S.p.reloadT=0; S.p.fireT=0;
+    startWave(d.wave); return true;
+  }catch(e){ return false; }
+}
+function record(){ try{return JSON.parse(localStorage.getItem("zombieRecord"))||{wave:0,kills:0};}catch(e){return{wave:0,kills:0};} }
+function showRecord(){ const r=record();
+  document.getElementById("recordLine").textContent = r.wave? ("🏆 Рекорд: ніч "+r.wave+" · вбивств "+r.kills) : "";
+  document.getElementById("continueBtn").classList.toggle("hidden", !localStorage.getItem("zombieSave"));
+}
+
+// ===== Бій =====
+function hurtPlayer(dmg){
+  const p=S.p, real=Math.max(1,dmg-p.armor);
+  p.hp-=real; p.hurtT=.25; shake=Math.min(10,shake+4); sHurt();
+  addText(p.x,p.y-24,"-"+Math.round(real),"#ff7b6b");
+  if(p.hp<=0){ p.hp=0; gameOver(); }
+  updateHud();
+}
+function explode(x,y,r,dmg,hurtsPlayer){
+  sBoom(); shake=Math.min(12,shake+6);
+  for(let i=0;i<26;i++) addPart(x,y,"#ffb347",260);
+  S.zombies.slice().forEach(z=>{ if(Math.hypot(z.x-x,z.y-y)<r+z.r) damageZombie(z,dmg); });
+  if(hurtsPlayer && Math.hypot(S.p.x-x,S.p.y-y)<r) hurtPlayer(dmg*.8);
+}
+function damageZombie(z,dmg){
+  z.hp-=dmg; z.flash=.08; sHit();
+  addText(z.x+(Math.random()*20-10),z.y-z.r-6,Math.round(dmg),"#ffe9a8");
+  if(z.hp<=0 && !z.dead){
+    z.dead=true; S.kills++;
+    for(let i=0;i<14;i++) addPart(z.x,z.y,ZTYPES[z.type].color,190);
+    const t=ZTYPES[z.type];
+    S.gems.push({x:z.x,y:z.y,xp:t.xp,vx:0,vy:0});
+    if(Math.random()<BAL.scrapChance || z.type==="boss") S.scrap+=t.scrap;
+    if(z.type==="exploder") explode(z.x,z.y,74,z.dmg*2.2,true);
+    if(z.type==="boss"){ banner("👑 БОС ПОВАЛЕНИЙ!"); S.scrap+=15; }
+    updateHud();
+  }
+}
+function addPart(x,y,color,sp){ const a=Math.random()*6.28,v=sp*(.3+Math.random()*.7);
+  S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.5,color,r:2+Math.random()*3}); }
+function addText(x,y,txt,color){ S.texts.push({x,y,txt,color,life:.8}); }
+
+function shoot(fromX,fromY,angle,dmg,pierce){
+  S.bullets.push({x:fromX,y:fromY,vx:Math.cos(angle)*BAL.bulletSpeed,vy:Math.sin(angle)*BAL.bulletSpeed,
+    dmg,pierce,life:.9,hit:new Set()});
+}
+function playerShoot(){
+  const p=S.p;
+  if(p.reloadT>0) return;
+  if(p.ammo<=0){ startReload(); return; }
+  p.ammo--; p.fireT=1/p.rate; sShoot();
+  for(let i=0;i<p.shots;i++){
+    const spread=(i-(p.shots-1)/2)*0.09 + (Math.random()-.5)*0.03;
+    shoot(p.x+Math.cos(p.aim)*20,p.y+Math.sin(p.aim)*20,p.aim+spread,p.dmg,p.pierce);
+  }
+  if(p.ammo<=0) startReload();
+  updateHud();
+}
+function startReload(){ const p=S.p; if(p.reloadT<=0 && p.ammo<p.mag){ p.reloadT=BAL.reload; } }
+
+function gameOver(){
+  S.mode="over";
+  const r=record();
+  if(S.wave>r.wave || (S.wave===r.wave && S.kills>r.kills))
+    localStorage.setItem("zombieRecord",JSON.stringify({wave:S.wave,kills:S.kills}));
+  localStorage.removeItem("zombieSave");
+  document.getElementById("overStats").innerHTML=
+    "🌙 Дожив до ночі <b>"+S.wave+"</b><br>🧟 Вбивств: <b>"+S.kills+"</b><br>⭐ Рівень: <b>"+S.p.level+"</b>"+
+    "<br>🏆 Рекорд: ніч "+Math.max(r.wave,S.wave);
+  document.getElementById("overOv").classList.remove("hidden");
+  sBoom();
+}
+
+// ===== Оновлення =====
+function update(dt){
+  if(!S || S.mode!=="playing") return;
+  const p=S.p; S.time+=dt;
+  // рух
+  let mx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+  let my=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(joyL){ mx=joyL.dx; my=joyL.dy; }
+  const ml=Math.hypot(mx,my); if(ml>1){mx/=ml;my/=ml;}
+  p.dashCd-=dt; p.dashT-=dt;
+  if((keys.shift)&&p.dashCd<=0&&ml>.1){ p.dashT=.18; p.dashCd=2.2; beep(500,.1,"sine",.04); }
+  const sp=p.speed*(p.dashT>0?2.6:1);
+  p.x=Math.max(p.r||BAL.playerR,Math.min(W-BAL.playerR,p.x+mx*sp*dt));
+  p.y=Math.max(BAL.playerR,Math.min(H-BAL.playerR,p.y+my*sp*dt));
+  p.r=BAL.playerR; p.hurtT-=dt;
+  // приціл і стрільба
+  let firing=false;
+  if(joyR && Math.hypot(joyR.dx,joyR.dy)>.25){ p.aim=Math.atan2(joyR.dy,joyR.dx); firing=true; }
+  else if(mouse.down){ p.aim=Math.atan2(mouse.y-p.y,mouse.x-p.x); firing=true; }
+  else if(!joyR) p.aim=Math.atan2(mouse.y-p.y,mouse.x-p.x);
+  p.fireT-=dt;
+  if(p.reloadT>0){ p.reloadT-=dt; if(p.reloadT<=0){ p.ammo=p.mag; updateHud(); } }
+  if(firing && p.fireT<=0) playerShoot();
+  // граната
+  if(p.grenadeLv>0){ p.grenadeT-=dt;
+    if(p.grenadeT<=0 && S.zombies.length){
+      p.grenadeT=5;
+      let best=null,bd=1e9;
+      S.zombies.forEach(z=>{const d=Math.hypot(z.x-p.x,z.y-p.y); if(d<bd){bd=d;best=z;}});
+      if(best) explode(best.x,best.y,86,p.dmg*(1.6+p.grenadeLv*.9),false);
+    } }
+  // спавн
+  if(S.spawnQueue.length){ S.spawnT-=dt;
+    if(S.spawnT<=0){ spawnZombie(S.spawnQueue.shift());
+      S.spawnT=Math.max(.25, 1.5 - S.wave*.07); } }
+  // турелі
+  S.turrets.forEach(t=>{ t.fireT-=dt;
+    let best=null,bd=300;
+    S.zombies.forEach(z=>{const d=Math.hypot(z.x-t.x,z.y-t.y); if(d<bd){bd=d;best=z;}});
+    if(best){ t.aim=Math.atan2(best.y-t.y,best.x-t.x);
+      if(t.fireT<=0){ t.fireT=.34; shoot(t.x,t.y,t.aim,p.dmg*.55,0); beep(900,.04,"square",.015);} } });
+  // кулі
+  S.bullets=S.bullets.filter(b=>{ b.life-=dt; b.x+=b.vx*dt; b.y+=b.vy*dt;
+    if(b.life<=0||b.x<-30||b.x>W+30||b.y<-30||b.y>H+30) return false;
+    for(const z of S.zombies){ if(z.dead||b.hit.has(z)) continue;
+      if(Math.hypot(z.x-b.x,z.y-b.y)<z.r+4){ b.hit.add(z); damageZombie(z,b.dmg);
+        if(b.pierce>0){ b.pierce--; } else return false; } }
+    return true; });
+  // ворожі плювки
+  S.ebullets=S.ebullets.filter(b=>{ b.life-=dt; b.x+=b.vx*dt; b.y+=b.vy*dt;
+    if(b.life<=0) return false;
+    if(Math.hypot(p.x-b.x,p.y-b.y)<BAL.playerR+5){ hurtPlayer(b.dmg); return false; }
+    return true; });
+  // зомбі
+  const blockers=[...S.barricades,...S.turrets];
+  S.zombies.forEach(z=>{
+    if(z.dead) return;
+    z.flash-=dt; z.atkT-=dt; z.wob+=dt*6;
+    // ціль: гравець, але барикада/турель на шляху блокує
+    let tx=p.x, ty=p.y, target=null;
+    for(const bl of blockers){ if(bl.hp<=0) continue;
+      if(Math.hypot(bl.x-z.x,bl.y-z.y)<bl.r+z.r+6){ target=bl; tx=bl.x; ty=bl.y; break; } }
+    const dx=tx-z.x, dy=ty-z.y, d=Math.hypot(dx,dy)||1;
+    let move=true, spd=z.speed;
+    if(z.type==="spitter" && !target && d<ZTYPES.spitter.range){
+      move=false; z.spitT-=dt;
+      if(z.spitT<=0){ z.spitT=2.1; const a=Math.atan2(p.y-z.y,p.x-z.x);
+        S.ebullets.push({x:z.x,y:z.y,vx:Math.cos(a)*270,vy:Math.sin(a)*270,dmg:z.dmg,life:2.4}); beep(320,.12,"sine",.03); }
+    }
+    if(z.type==="boss"){
+      z.chargeT-=dt; z.spawnMinT-=dt;
+      if(z.charging>0){ z.charging-=dt; spd=z.speed*4.2; }
+      else if(z.chargeT<=0 && d>180){ z.charging=.65; z.chargeT=4.5; banner("👹 БОС РИНУВСЯ!"); }
+      if(z.spawnMinT<=0){ z.spawnMinT=7; for(let i=0;i<3;i++){ spawnZombie("normal");
+        const m=S.zombies[S.zombies.length-1]; m.x=z.x+(Math.random()*90-45); m.y=z.y+(Math.random()*90-45);} }
+    }
+    if(z.type==="exploder" && !target && d<52){ z.dead=true; S.kills++; explode(z.x,z.y,78,z.dmg*2.2,true); return; }
+    const reach=(target? target.r+z.r : BAL.playerR+z.r-2);
+    if(d>reach && move){ z.x+=dx/d*spd*dt; z.y+=dy/d*spd*dt; }
+    else if(z.atkT<=0){ z.atkT=.85;
+      if(target){ target.hp-=z.dmg; addText(target.x,target.y-target.r-8,"-"+Math.round(z.dmg),"#ffb347"); sHit(); }
+      else hurtPlayer(z.dmg);
+    }
+    // розштовхування
+    S.zombies.forEach(o=>{ if(o!==z&&!o.dead){ const ox=z.x-o.x,oy=z.y-o.y,od=Math.hypot(ox,oy);
+      if(od>0&&od<z.r+o.r){ z.x+=ox/od*22*dt; z.y+=oy/od*22*dt; } } });
+  });
+  S.zombies=S.zombies.filter(z=>!z.dead);
+  S.barricades=S.barricades.filter(b=>b.hp>0);
+  S.turrets=S.turrets.filter(t=>t.hp>0);
+  // досвід
+  S.gems=S.gems.filter(g=>{
+    const dx=p.x-g.x, dy=p.y-g.y, d=Math.hypot(dx,dy);
+    if(d<p.magnet){ g.x+=dx/(d||1)*340*dt; g.y+=dy/(d||1)*340*dt; }
+    if(d<26){ gainXp(g.xp); sPick(); return false; }
+    return true; });
+  S.parts=S.parts.filter(pt=>{ pt.life-=dt; pt.x+=pt.vx*dt; pt.y+=pt.vy*dt; pt.vx*=.92; pt.vy*=.92; return pt.life>0; });
+  S.texts=S.texts.filter(t=>{ t.life-=dt; t.y-=34*dt; return t.life>0; });
+  // кінець хвилі
+  if(S.mode==="playing" && !S.spawnQueue.length && !S.zombies.length){
+    S.scrap+=6+S.wave*2; updateHud(); openShop();
+  }
+}
+function gainXp(n){
+  const p=S.p; p.xp+=n;
+  while(p.xp>=p.xpNeed){ p.xp-=p.xpNeed; p.level++; p.xpNeed=Math.round(BAL.xpBase*Math.pow(1.45,p.level-1));
+    S.pendingLevels++; }
+  updateHud();
+  if(S.pendingLevels>0 && S.mode==="playing") offerLevel();
+}
+
+// ===== Малювання =====
+function draw(){
+  ctx.save();
+  if(shake>0){ ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake); shake*=.86; if(shake<.3)shake=0; }
+  // земля: нічна арена
+  const g=ctx.createRadialGradient(W/2,H/2,60,W/2,H/2,Math.max(W,H)*.75);
+  g.addColorStop(0,"#22331a"); g.addColorStop(1,"#0d160a");
+  ctx.fillStyle=g; ctx.fillRect(-20,-20,W+40,H+40);
+  ctx.strokeStyle="rgba(255,255,255,.045)"; ctx.lineWidth=1;
+  for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  // місяць
+  ctx.fillStyle="#f4ecd0"; ctx.beginPath(); ctx.arc(W-56,52,24,0,7); ctx.fill();
+  ctx.fillStyle="#16240f"; ctx.beginPath(); ctx.arc(W-66,44,20,0,7); ctx.fill();
+  if(!S){ ctx.restore(); return; }
+  const p=S.p;
+  // барикади
+  S.barricades.forEach(b=>{ ctx.save(); ctx.translate(b.x,b.y);
+    ctx.fillStyle="#7a5a33"; ctx.strokeStyle="#4d381c"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(-b.r,-14,b.r*2,28,6); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle="#5d4423"; for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*b.r*.6,-14);ctx.lineTo(i*b.r*.6,14);ctx.stroke();}
+    hpBar(b,44); ctx.restore(); });
+  // турелі
+  S.turrets.forEach(t=>{ ctx.save(); ctx.translate(t.x,t.y);
+    ctx.fillStyle="#3c4a55"; ctx.strokeStyle="#1e2a33"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(0,0,t.r,0,7); ctx.fill(); ctx.stroke();
+    ctx.rotate(t.aim||0); ctx.fillStyle="#222"; ctx.fillRect(6,-4,24,8);
+    ctx.fillStyle="#ffd76a"; ctx.beginPath(); ctx.arc(0,0,5,0,7); ctx.fill();
+    ctx.restore(); ctx.save(); ctx.translate(t.x,t.y); hpBar(t,40); ctx.restore(); });
+  // досвід
+  S.gems.forEach(gm=>{ ctx.fillStyle="#54c8ff"; ctx.save(); ctx.translate(gm.x,gm.y); ctx.rotate(.78);
+    const s=5+Math.min(5,gm.xp); ctx.fillRect(-s/2,-s/2,s,s); ctx.restore(); });
+  // зомбі
+  S.zombies.forEach(z=>drawZombie(z));
+  // гравець
+  ctx.save(); ctx.translate(p.x,p.y);
+  if(p.hurtT>0){ ctx.fillStyle="rgba(255,60,40,.35)"; ctx.beginPath(); ctx.arc(0,0,26,0,7); ctx.fill(); }
+  ctx.rotate(p.aim);
+  ctx.fillStyle="#222"; ctx.fillRect(12,-4,26,8); // рушниця
+  ctx.fillStyle="#e8b98a"; ctx.beginPath(); ctx.arc(14,7,6,0,7); ctx.fill();
+  ctx.rotate(-p.aim);
+  ctx.fillStyle="#2e6da4"; ctx.strokeStyle="#173d5c"; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(0,0,BAL.playerR,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle="#f2c894"; ctx.beginPath(); ctx.arc(0,-2,10,0,7); ctx.fill();
+  ctx.fillStyle="#c0392b"; ctx.beginPath(); ctx.arc(0,-6,10,Math.PI,0); ctx.fill(); // кепка
+  ctx.fillStyle="#222"; ctx.beginPath(); ctx.arc(-4,-2,1.8,0,7); ctx.arc(4,-2,1.8,0,7); ctx.fill();
+  ctx.restore();
+  if(p.reloadT>0){ ctx.fillStyle="#ffd76a"; ctx.font="bold 13px system-ui"; ctx.textAlign="center";
+    ctx.fillText("ПЕРЕЗАРЯДКА…",p.x,p.y-30); }
+  // кулі
+  ctx.fillStyle="#ffe9a8";
+  S.bullets.forEach(b=>{ ctx.beginPath(); ctx.arc(b.x,b.y,3.4,0,7); ctx.fill(); });
+  ctx.fillStyle="#c77dff";
+  S.ebullets.forEach(b=>{ ctx.beginPath(); ctx.arc(b.x,b.y,6,0,7); ctx.fill(); });
+  // частинки й цифри
+  S.parts.forEach(pt=>{ ctx.globalAlpha=Math.max(0,pt.life*2); ctx.fillStyle=pt.color;
+    ctx.beginPath(); ctx.arc(pt.x,pt.y,pt.r,0,7); ctx.fill(); });
+  ctx.globalAlpha=1; ctx.font="bold 14px system-ui"; ctx.textAlign="center";
+  S.texts.forEach(t=>{ ctx.globalAlpha=Math.min(1,t.life*1.6); ctx.fillStyle=t.color;
+    ctx.strokeStyle="rgba(0,0,0,.6)"; ctx.lineWidth=3; ctx.strokeText(t.txt,t.x,t.y); ctx.fillText(t.txt,t.x,t.y); });
+  ctx.globalAlpha=1;
+  // джойстики
+  [joyL,joyR].forEach(j=>{ if(!j) return;
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(j.ox,j.oy,52,0,7); ctx.stroke();
+    ctx.fillStyle="rgba(255,255,255,.4)";
+    ctx.beginPath(); ctx.arc(j.ox+j.dx*40,j.oy+j.dy*40,22,0,7); ctx.fill(); });
+  ctx.restore();
+}
+function hpBar(e,w){ if(e.hp>=e.maxHp) return;
+  ctx.fillStyle="rgba(0,0,0,.55)"; ctx.fillRect(-w/2,-e.r-14,w,6);
+  ctx.fillStyle="#7ddc5a"; ctx.fillRect(-w/2,-e.r-14,w*Math.max(0,e.hp/e.maxHp),6); }
+function drawZombie(z){
+  const t=ZTYPES[z.type], bob=Math.sin(z.wob)*2;
+  ctx.save(); ctx.translate(z.x,z.y+bob*.4);
+  // руки вперед до гравця
+  const a=Math.atan2(S.p.y-z.y,S.p.x-z.x);
+  ctx.strokeStyle=t.dark; ctx.lineWidth=z.r*.42; ctx.lineCap="round";
+  [-0.5,0.5].forEach(off=>{ ctx.beginPath();
+    ctx.moveTo(Math.cos(a+off)*z.r*.6,Math.sin(a+off)*z.r*.6);
+    ctx.lineTo(Math.cos(a+off)*z.r*1.45,Math.sin(a+off)*z.r*1.45); ctx.stroke(); });
+  ctx.fillStyle=z.flash>0?"#ffffff":t.color; ctx.strokeStyle=t.dark; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(0,0,z.r,0,7); ctx.fill(); ctx.stroke();
+  // голова
+  ctx.fillStyle=z.flash>0?"#fff":"#a8c686";
+  ctx.beginPath(); ctx.arc(0,-z.r*.25,z.r*.55,0,7); ctx.fill(); ctx.stroke();
+  // очі
+  ctx.fillStyle=z.type==="boss"?"#ff2222":"#1a1a1a";
+  ctx.beginPath(); ctx.arc(-z.r*.2,-z.r*.3,z.r*.09+1,0,7); ctx.arc(z.r*.2,-z.r*.3,z.r*.09+1,0,7); ctx.fill();
+  ctx.strokeStyle="#1a1a1a"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(0,-z.r*.05,z.r*.22,.15*Math.PI,.85*Math.PI); ctx.stroke();
+  if(z.type==="exploder"){ ctx.fillStyle="#ffd76a"; ctx.font="bold "+z.r+"px system-ui";
+    ctx.textAlign="center"; ctx.fillText("💣",0,z.r*.75); }
+  if(z.type==="tank"){ ctx.strokeStyle="#8fa5b0"; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(0,0,z.r*.8,.2,Math.PI-.2); ctx.stroke(); }
+  if(z.type==="boss"){ ctx.font=z.r*.8+"px system-ui"; ctx.textAlign="center";
+    ctx.fillText("👑",0,-z.r*.95); }
+  hpBar(z,Math.max(36,z.r*1.7));
+  ctx.restore();
+}
+
+// ===== HUD =====
+function updateHud(){
+  if(!S) return; const p=S.p;
+  document.getElementById("waveChip").textContent="🌙 Ніч "+S.wave+
+    (S.spawnQueue.length||S.zombies.length? " · 🧟 "+(S.spawnQueue.length+S.zombies.length):"");
+  document.getElementById("hpfill").style.width=Math.max(0,p.hp/p.maxHp*100)+"%";
+  document.getElementById("hptext").textContent=Math.ceil(p.hp)+"/"+p.maxHp+(p.armor?" 🛡️"+p.armor:"");
+  document.getElementById("ammoChip").textContent="🔫 "+p.ammo+"/"+p.mag+(p.reloadT>0?" ⟳":"");
+  document.getElementById("scrapChip").textContent="🔩 "+S.scrap;
+  document.getElementById("killChip").textContent="🧟 "+S.kills;
+  document.getElementById("lvlChip").textContent="⭐ Рів. "+p.level;
+  document.getElementById("xpfill").style.width=(p.xp/p.xpNeed*100)+"%";
+}
+
+// ===== Введення =====
+addEventListener("keydown",e=>{ keys[e.key.toLowerCase()]=true;
+  if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
+  if((e.key==="r"||e.key==="R"||e.key==="к"||e.key==="К")&&S) startReload();
+  if(e.key==="Escape"&&S&&S.mode==="playing") pauseGame();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+cv.addEventListener("pointerdown",e=>{
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  if(e.pointerType==="touch"){
+    if(x<W/2 && !joyL) joyL={id:e.pointerId,ox:x,oy:y,dx:0,dy:0};
+    else if(!joyR) joyR={id:e.pointerId,ox:x,oy:y,dx:0,dy:0};
+  } else { mouse.x=x; mouse.y=y; mouse.down=true; }
+});
+cv.addEventListener("pointermove",e=>{
+  const r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  mouse.x=x; mouse.y=y;
+  [joyL,joyR].forEach(j=>{ if(j&&j.id===e.pointerId){
+    let dx=(x-j.ox)/52, dy=(y-j.oy)/52; const m=Math.hypot(dx,dy);
+    if(m>1){dx/=m;dy/=m;} j.dx=dx; j.dy=dy; } });
+});
+function pointerEnd(e){
+  if(joyL&&joyL.id===e.pointerId) joyL=null;
+  if(joyR&&joyR.id===e.pointerId) joyR=null;
+  if(e.pointerType!=="touch") mouse.down=false;
+}
+cv.addEventListener("pointerup",pointerEnd);
+cv.addEventListener("pointercancel",pointerEnd);
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+
+function pauseGame(){ if(S&&S.mode==="playing"){ S.mode="pause";
+  document.getElementById("pauseOv").classList.remove("hidden"); } }
+document.getElementById("pauseBtn").onclick=pauseGame;
+document.getElementById("resumeBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden");
+  if(S) S.mode="playing"; };
+document.getElementById("restartBtn").onclick=()=>{ document.getElementById("pauseOv").classList.add("hidden"); newGame(); };
+document.getElementById("soundBtn").onclick=e=>{ soundOn=!soundOn;
+  localStorage.setItem("zombieSound",soundOn?"1":"0"); e.target.textContent=soundOn?"🔊":"🔇"; };
+document.getElementById("soundBtn").textContent=soundOn?"🔊":"🔇";
+function hideAll(){ ["menuOv","levelOv","shopOv","pauseOv","overOv"].forEach(id=>
+  document.getElementById(id).classList.add("hidden")); }
+document.getElementById("startBtn").onclick=()=>{ hideAll(); newGame(); };
+document.getElementById("againBtn").onclick=()=>{ hideAll(); newGame(); };
+document.getElementById("continueBtn").onclick=()=>{ hideAll(); if(!loadProgress()) newGame(); };
+document.getElementById("nextWaveBtn").onclick=()=>{
+  document.getElementById("shopOv").classList.add("hidden");
+  S.mode="playing"; startWave(S.wave+1);
+  if(S.pendingLevels>0) offerLevel();
+};
+
+resize(); showRecord(); updateHud();
+function loop(t){
+  const dt=Math.min(.05,(t-lastT)/1000||0); lastT=t;
+  if(bannerT>0){ bannerT-=dt; if(bannerT<=0) document.getElementById("banner").style.opacity=0; }
+  update(dt); draw();
+  if(S&&S.mode==="playing") updateHud();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
