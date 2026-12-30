@@ -245,28 +245,36 @@ function spawnZombie(type){
 }
 
 // ===== Прокачка картками =====
+// Стеля броні: найсильніший удар по гравцю — вибух вибухового зомбі
+// (7,5×2,8×2,2×0,8 = 36,96), тож броня 36 уже зводить будь-яку шкоду
+// до мінімуму 1; далі броня нічого не дає і не продається/не пропонується.
+const ARMOR_MAX=36;
+// Темп: стрільба — щонайбільше один залп на кадр, тож понад 60/с ефекту нема.
+const RATE_MAX=60;
 const UPGRADES=[
  {ico:"💥",name:"Шкода +25%",desc:"Кулі б'ють сильніше",apply:p=>p.dmg*=1.25},
- {ico:"🔥",name:"Темп +20%",desc:"Стріляєш швидше",apply:p=>p.rate*=1.2},
- {ico:"🔱",name:"+1 куля",desc:"Ще один ствол у залпі (шкода кулі −10%)",max:4,apply:p=>{p.shots++;p.dmg*=.9;}},
- {ico:"➹",name:"Пробиття +1",desc:"Куля проходить крізь ще одного зомбі",max:3,apply:p=>p.pierce++},
+ {ico:"🔥",name:"Темп +20%",desc:"Стріляєш швидше (макс. 60/с)",can:p=>p.rate<RATE_MAX,apply:p=>p.rate*=1.2},
+ {ico:"🔱",name:"+1 куля",desc:"Ще один ствол у залпі (шкода кулі −10%)",max:4,can:p=>p.shots<5,apply:p=>{p.shots++;p.dmg*=.9;}},
+ {ico:"➹",name:"Пробиття +1",desc:"Куля проходить крізь ще одного зомбі",max:3,can:p=>p.pierce<3,apply:p=>p.pierce++},
  {ico:"👟",name:"Швидкість +12%",desc:"Легше тікати й маневрувати",apply:p=>p.speed*=1.12},
  {ico:"❤️",name:"+25 здоров'я",desc:"Максимум і лікування на 25",apply:p=>{p.maxHp+=25;p.hp=Math.min(p.maxHp,p.hp+25);}},
- {ico:"🧲",name:"Магніт +70",desc:"Досвід притягується здалеку",apply:p=>p.magnet+=70},
- {ico:"🧨",name:"Граната",desc:"Кожні 5 с граната в натовп (шкода росте з рівнем картки)",max:4,apply:p=>p.grenadeLv++},
+ // Магніт понад діагональ арени вже притягує весь досвід — далі ефекту нема.
+ {ico:"🧲",name:"Магніт +70",desc:"Досвід притягується здалеку (макс. — вся арена)",can:p=>p.magnet<(Math.hypot(W,H)||Infinity),apply:p=>p.magnet+=70},
+ {ico:"🧨",name:"Граната",desc:"Кожні 5 с граната в натовп (шкода росте з рівнем картки)",max:4,can:p=>p.grenadeLv<4,apply:p=>p.grenadeLv++},
  {ico:"🔋",name:"Магазин +6",desc:"Більше набоїв до перезарядки",apply:p=>{p.mag+=6;p.ammo+=6;}},
- {ico:"🛡️",name:"Броня +2",desc:"Кожен удар по тобі слабший на 2",apply:p=>p.armor+=2},
+ {ico:"🛡️",name:"Броня +2",desc:"Кожен удар по тобі слабший на 2 (макс. 36)",can:p=>p.armor<ARMOR_MAX,apply:p=>p.armor=Math.min(ARMOR_MAX,p.armor+2)},
 ];
 function offerLevel(){
   S.mode="level";
-  const pool=UPGRADES.filter(u=>!u.max || (S.p["up_"+u.name]||0)<u.max);
+  const pool=UPGRADES.filter(u=>(!u.max || (S.p["up_"+u.name]||0)<u.max) && (!u.can || u.can(S.p)));
   const picks=[]; const copy=pool.slice();
   while(picks.length<3 && copy.length) picks.push(copy.splice(Math.floor(Math.random()*copy.length),1)[0]);
   const box=document.getElementById("levelCards"); box.innerHTML="";
   picks.forEach(u=>{
     const b=document.createElement("button"); b.className="card";
     b.innerHTML=`<div class="ico">${u.ico}</div><b>${u.name}</b><span>${u.desc}</span>`;
-    b.onclick=()=>{ u.apply(S.p); S.p["up_"+u.name]=(S.p["up_"+u.name]||0)+1;
+    b.onclick=()=>{ if(u.can && !u.can(S.p)){ offerLevel(); return; } // насичену картку не зараховувати
+      u.apply(S.p); S.p["up_"+u.name]=(S.p["up_"+u.name]||0)+1;
       document.getElementById("levelOv").classList.add("hidden");
       S.pendingLevels--; updateHud();
       if(S.pendingLevels>0) offerLevel(); else S.mode="playing"; };
@@ -278,8 +286,8 @@ function offerLevel(){
 
 // ===== Магазин між ночами =====
 const SHOP=[
- {ico:"🩹",name:"Аптечка",desc:"Лікує 40 здоров'я",price:()=>14,can:()=>S.p.hp<S.p.maxHp,buy:()=>S.p.hp=Math.min(S.p.maxHp,S.p.hp+40)},
- {ico:"🛡️",name:"Броня +2",desc:"Удари по тобі слабші на 2",price:()=>26,buy:()=>S.p.armor+=2},
+ {ico:"🩹",name:"Аптечка",desc:"Лікує 40 здоров'я",price:()=>14,can:()=>S.p.hp<S.p.maxHp,maxed:()=>S.p.hp>=S.p.maxHp,buy:()=>S.p.hp=Math.min(S.p.maxHp,S.p.hp+40)},
+ {ico:"🛡️",name:"Броня +2",desc:"Удари по тобі слабші на 2 (макс. 36)",price:()=>26,can:()=>S.p.armor<ARMOR_MAX,maxed:()=>S.p.armor>=ARMOR_MAX,buy:()=>S.p.armor=Math.min(ARMOR_MAX,S.p.armor+2)},
  {ico:"💥",name:"Шкода +15%",desc:"Кулі б'ють сильніше",price:()=>30,buy:()=>S.p.dmg*=1.15},
  {ico:"🗼",name:"Турель",desc:"Ставиться біля тебе й сама стріляє по зомбі (150 HP)",price:()=>45,buy:()=>S.turrets.push({x:S.p.x+34,y:S.p.y,hp:150,maxHp:150,fireT:0,r:15})},
  {ico:"🧱",name:"Барикада",desc:"Стіна перед тобою: зомбі мусять її розламати (220 HP)",price:()=>22,buy:()=>{
@@ -298,9 +306,12 @@ function renderShop(){
   const box=document.getElementById("shopCards"); box.innerHTML="";
   SHOP.forEach(it=>{
     const b=document.createElement("button"); b.className="card";
-    b.innerHTML=`<div class="ico">${it.ico}</div><b>${it.name}</b><span>${it.desc}</span><div class="price">🔩 ${it.price()}</div>`;
-    b.disabled = S.scrap<it.price() || (it.can && !it.can());
-    b.onclick=()=>{ if(S.scrap<it.price())return; S.scrap-=it.price(); S.p["shop_"+it.name]=(S.p["shop_"+it.name]||0)+1; it.buy(); sPick(); renderShop(); updateHud(); };
+    const maxed=!!(it.maxed && it.maxed());
+    b.innerHTML=`<div class="ico">${it.ico}</div><b>${it.name}</b><span>${it.desc}</span><div class="price">${maxed?"МАКС":"🔩 "+it.price()}</div>`;
+    b.disabled = maxed || S.scrap<it.price() || (it.can && !it.can());
+    b.onclick=()=>{ // деталі списуються лише за покупку з реальним ефектом
+      if((it.maxed && it.maxed()) || (it.can && !it.can()) || S.scrap<it.price()) return;
+      S.scrap-=it.price(); S.p["shop_"+it.name]=(S.p["shop_"+it.name]||0)+1; it.buy(); sPick(); renderShop(); updateHud(); };
     box.appendChild(b);
   });
 }
@@ -638,7 +649,7 @@ function updateHud(){
   document.getElementById("waveChip").textContent="🌙 Ніч "+S.wave+
     (S.spawnQueue.length||S.zombies.length? " · 🧟 "+(S.spawnQueue.length+S.zombies.length):"");
   document.getElementById("hpfill").style.width=Math.max(0,p.hp/p.maxHp*100)+"%";
-  document.getElementById("hptext").textContent=Math.ceil(p.hp)+"/"+p.maxHp+(p.armor?" 🛡️"+p.armor:"");
+  document.getElementById("hptext").textContent=Math.ceil(p.hp)+"/"+p.maxHp+(p.armor?" 🛡️"+p.armor+(p.armor>=ARMOR_MAX?" МАКС":""):"");
   document.getElementById("ammoChip").textContent="🔫 "+p.ammo+"/"+p.mag+(p.reloadT>0?" ⟳":"");
   document.getElementById("scrapChip").textContent="🔩 "+S.scrap;
   document.getElementById("killChip").textContent="🧟 "+S.kills;
@@ -707,7 +718,7 @@ function renderStats(){
     head("⭐ Герой")+
     row("Рівень", p.level+" · досвід "+p.xp+"/"+p.xpNeed)+
     row("❤️ Здоров'я", Math.ceil(p.hp)+" / "+p.maxHp+lvlSuffix(upCount("❤️ +25 здоров'я")||upCount("+25 здоров'я")))+
-    row("🛡️ Броня", p.armor+" (удар слабший на "+p.armor+")"+lvlSuffix(upCount("Броня +2")+shopCount("Броня +2")))+
+    row("🛡️ Броня", p.armor+(p.armor>=ARMOR_MAX?" (МАКС)":" / "+ARMOR_MAX)+" (удар слабший на "+Math.min(p.armor,ARMOR_MAX)+")"+lvlSuffix(upCount("Броня +2")+shopCount("Броня +2")))+
     row("👟 Швидкість руху", fmtN(p.speed)+" ("+Math.round(p.speed/BAL.playerSpeed*100)+"% від базової)"+lvlSuffix(upCount("Швидкість +12%")))+
     row("🧲 Магніт досвіду", fmtN(p.magnet)+lvlSuffix(upCount("Магніт +70")))+
     head("🔫 Зброя")+
