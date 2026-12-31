@@ -44,9 +44,16 @@ a.catalog{color:#9fd47a;font-weight:700;text-decoration:none;display:inline-bloc
 .statrow{display:flex;justify-content:space-between;gap:14px;padding:6px 10px;border-bottom:1px solid rgba(122,170,90,.25);font-size:15px}
 .statrow b{color:#ffe9a8;white-space:nowrap;text-align:right}
 .stathead{color:#b6e388;font-weight:800;margin:14px 0 2px;font-size:16px}
-#dashBtn{position:absolute;right:16px;bottom:96px;width:76px;height:76px;border-radius:50%;border:2px solid #8fd45e;background:rgba(29,51,18,.78);color:#fff;font-size:15px;font-weight:900;z-index:7;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+/* Кнопка ривка напівпрозора: крізь неї видно зомбі й гравця під нею,
+   а напис читається за рахунок тіні. Розмір 76px — зручно пальцю. */
+#dashBtn{position:absolute;right:16px;bottom:96px;width:76px;height:76px;border-radius:50%;border:2px solid rgba(143,212,94,.65);background:rgba(29,51,18,.30);color:#fff;font-size:15px;font-weight:900;z-index:7;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 2px 8px rgba(0,0,0,.25);text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.7)}
 #dashBtn:active{transform:scale(.94)}
-#dashBtn.cd{border-color:#5a6b50;color:#c8d6bd}
+#dashBtn.cd{border-color:rgba(120,140,110,.55);color:rgba(220,235,205,.85)}
+/* Горизонтальний телефон: екран низький — кнопка менша й нижче,
+   щоб закривала менше поля, але лишалася під великий палець. */
+@media (orientation:landscape) and (max-height:500px){
+  #dashBtn{right:12px;bottom:64px;width:64px;height:64px;font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -662,7 +669,7 @@ function updateHud(){
   db.classList.toggle("cd", cd>0);
   db.innerHTML = cd>0 ? "💨<br>"+cd.toFixed(1).replace(".",",")+" с" : "💨<br>РИВОК";
   const ready=cd<=0?100:Math.round((1-cd/2.2)*100);
-  db.style.background="conic-gradient(rgba(93,162,58,.9) "+ready+"%, rgba(29,51,18,.78) "+ready+"%)";
+  db.style.background="conic-gradient(rgba(93,162,58,.38) "+ready+"%, rgba(29,51,18,.30) "+ready+"%)";
 }
 
 // ===== Введення =====
